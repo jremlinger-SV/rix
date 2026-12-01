@@ -623,21 +623,20 @@ function tiltFeed(raw){
   if (tiltState!=='on' && tiltState!=='off') tiltState='on';
   if (Math.abs(tiltG-tiltLast)>3){ tiltLast=tiltG; idleTime=0; }
 }
-let accSign=0, signVote=0, gamRaw=0, gamSeen=0;
-let tiltFlip=load('jjejmp-flip2',false)===true;   // „Neigen umdrehen“ in der Pause
+/* Richtung fest statt automatisch ermittelt (01.12.2026): die frühere Abstimmung mit dem Lagewinkel konnte je nach Haltung
+   (Handy steil gehalten) falsch einrasten – deshalb war es mal richtig, mal seitenverkehrt.
+   iPhone: accelerationIncludingGravity.x ist beim Kippen nach rechts positiv, Android liefert das Gegenteil. */
+const ACC_SIGN=TILT_PERM || /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 1 : -1;
+let tiltFlip=load('jjejmp-flip3',false)===true;   // „Neigen umdrehen“ in der Pause (neu gemerkt ab 01.12.2026)
 window.addEventListener('devicemotion',e=>{
   const g=e.accelerationIncludingGravity; if (!g || typeof g.x!=='number' || typeof g.y!=='number' || typeof g.z!=='number') return;
-  const ang=Math.atan2(g.x, Math.hypot(g.y,g.z))*180/Math.PI;   // Kippwinkel links/rechts
+  const ang=Math.atan2(g.x, Math.hypot(g.y,g.z))*180/Math.PI;   // Kippwinkel links/rechts, rechts = positiv
   if (!Number.isFinite(ang)) return;
-  // Vorzeichen des Sensors am Lagewinkel ausrichten (rechts kippen = gamma positiv) – erst dann wird der Sensor benutzt
-  if (performance.now()-gamSeen<300 && Math.abs(gamRaw)>4 && Math.abs(ang)>3){ signVote=Math.max(-20,Math.min(20,signVote+Math.sign(gamRaw*ang))); if (Math.abs(signVote)>=6) accSign=Math.sign(signVote); }
-  if (!accSign) return;
-  accSeen=performance.now(); tiltFeed(ang*accSign*(tiltFlip?-1:1));
+  accSeen=performance.now(); tiltFeed(ang*ACC_SIGN*(tiltFlip?-1:1));
 });
 window.addEventListener('deviceorientation',e=>{
   if (typeof e.gamma!=='number') return;
-  gamRaw=e.gamma; gamSeen=performance.now();
-  if (performance.now()-accSeen>400) tiltFeed(e.gamma*(tiltFlip?-1:1));   // bis der Sensor ausgerichtet ist (oder ohne Sensor): Lagewinkel
+  if (performance.now()-accSeen>400) tiltFeed(e.gamma*(tiltFlip?-1:1));   /* nur ohne Beschleunigungssensor: Lagewinkel, rechts = positiv */
 });
 function askTilt(){
   if (!TILT_PERM || tiltState==='on' || tiltState==='off' || tiltState==='asking') return;
@@ -650,7 +649,7 @@ function askTilt(){
     tiltState=ok?'on':'off'; if (!ok) toast('Neigen aus – Finger links/rechts halten'); });
 }
 function flipLabel(){ const b=$('pflip'); if (b) b.textContent=tiltFlip?'Neigen: umgedreht ↺':'Neigen umdrehen'; }
-if ($('pflip')){ flipLabel(); $('pflip').onclick=e=>{ e.stopPropagation(); tiltFlip=!tiltFlip; save('jjejmp-flip2',tiltFlip); tiltG=-tiltG; tiltZero=-tiltZero; flipLabel(); SND.plop(1); }; }
+if ($('pflip')){ flipLabel(); $('pflip').onclick=e=>{ e.stopPropagation(); tiltFlip=!tiltFlip; save('jjejmp-flip3',tiltFlip); tiltG=-tiltG; tiltZero=-tiltZero; flipLabel(); SND.plop(1); }; }
 /* iOS fragt nur nach einem echten Tipp (click) – deshalb beim ersten Antippen irgendwo, z. B. „Los geht's“ */
 document.addEventListener('click',()=>askTilt(),true);
 const tiltOn=()=>tiltState==='on' && performance.now()-tiltSeen<1500;
@@ -1160,7 +1159,7 @@ function frame(now){
 let keyDir=0, autoT=0, rescued=false;
 function steerTarget(){
   if (tiltOn()){   // relativ zur Haltung beim Start: 2° Ruhezone, linear bis zur vollen Geschwindigkeit bei 28°
-    const d=-(tiltG-tiltZero), a=Math.abs(d); if (a<1.5) return 0;   // am iPhone geprüft: Vorzeichen umgekehrt (25.11.2026)
+    const d=tiltG-tiltZero, a=Math.abs(d); if (a<1.5) return 0;   /* rechts kippen = nach rechts (01.12.2026) */
     return Math.sign(d)*Math.min(1,(a-1.5)/17)*380; }
   if (holdDir) return holdDir*280;
   return keyDir*280;
