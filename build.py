@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Baut die Web-App: index.html (Jemrix mit Intro und Spielauswahl) aus jemrix-source.html,
-jenmah.html (Mahjong) aus jenmah-source.html, tetris.html aus tetris-source.html, arki.html aus arki-source.html, snake.html aus snake-source.html, maze.html aus maze-source.html, solitaire.html aus solitaire-source.html, chess.html aus chess-source.html, jump.html aus jump-source.html und sw.js (Offline-Speicher) aus sw.template.js.
+jenmah.html (Mahjong) aus jenmah-source.html, tetris.html aus tetris-source.html, arki.html aus arki-source.html, snake.html aus snake-source.html, maze.html aus maze-source.html, solitaire.html aus solitaire-source.html, chess.html aus chess-source.html, jump.html aus jump-source.html, words.html aus words-source.html und sw.js (Offline-Speicher) aus sw.template.js.
 Aufruf:  python3 build.py
 Änderungen an den Spielen werden in den *-source.html-Dateien gemacht und hier nur neu exportiert."""
 import sys, re, pathlib, hashlib, time
@@ -282,6 +282,18 @@ j = head('JJE_jump', 'JJE_jump – hoch hinaus nur für die Remlingers') + j.rst
 assert 'fonts.googleapis' not in j
 (HERE / 'jump.html').write_text(j, encoding='utf-8')
 
+# 4j) JJE_words (Wörtersuche) aus words-source.html: gleicher Kopf, gleiche Schriften, gleicher Offline-Speicher
+w = (HERE / 'words-source.html').read_text(encoding='utf-8')
+assert w.count('<title>JJE_words</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n') == 1
+w = w.replace('<title>JJE_words</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n', '')
+w = re.sub(r'<link rel="preconnect" href="https://fonts.googleapis.com">\n', '', w)
+w = re.sub(r'<link rel="stylesheet" href="https://fonts.googleapis.com/[^"]*">\n', '', w)
+assert w.count("const APP_VERSION='';") == 1
+w = w.replace("const APP_VERSION='';", f"const APP_VERSION='{STAMP}';")
+w = head('JJE_words', 'JJE_words – Wörter finden nur für die Remlingers') + w.rstrip() + '\n</body>\n</html>\n'
+assert 'fonts.googleapis' not in w
+(HERE / 'words.html').write_text(w, encoding='utf-8')
+
 # 4g) JJE_solitaire (Klondike) aus solitaire-source.html: gleicher Kopf, gleiche Schriften, gleicher Offline-Speicher
 o = (HERE / 'solitaire-source.html').read_text(encoding='utf-8')
 assert o.count('<title>JJE_solitaire</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n') == 1
@@ -307,7 +319,7 @@ assert 'fonts.googleapis' not in c
 (HERE / 'chess.html').write_text(c, encoding='utf-8')
 
 # 5) Service Worker mit Versionsstempel (neue Version = neuer Cache)
-h = hashlib.sha1(s.encode()); h.update(m.encode()); h.update(t.encode()); h.update(k.encode()); h.update(n.encode()); h.update(z.encode()); h.update(o.encode()); h.update(c.encode())
+h = hashlib.sha1(s.encode()); h.update(m.encode()); h.update(t.encode()); h.update(k.encode()); h.update(n.encode()); h.update(z.encode()); h.update(o.encode()); h.update(c.encode()); h.update(j.encode()); h.update(w.encode())
 for f in sorted([*(HERE/'fonts').glob('*'), *(HERE/'icons').glob('*'), HERE/'config.js', HERE/'manifest.webmanifest', HERE/'sw.template.js']):
     h.update(f.name.encode()); h.update(f.read_bytes())
 ver = h.hexdigest()[:10]
@@ -315,4 +327,4 @@ sw = (HERE / 'sw.template.js').read_text(encoding='utf-8').replace('__VERSION__'
 for f in re.findall(r"'([^']+\.(?:html|js|webmanifest|png|woff2))'", sw.split('];')[0]):
     assert (HERE / f).exists(), f'Offline-Datei fehlt: {f}'
 (HERE / 'sw.js').write_text(sw, encoding='utf-8')
-print('index.html, jenmah.html, tetris.html, arki.html, snake.html, maze.html, solitaire.html, chess.html, jump.html und sw.js gebaut, Version', ver)
+print('index.html, jenmah.html, tetris.html, arki.html, snake.html, maze.html, solitaire.html, chess.html, jump.html, words.html und sw.js gebaut, Version', ver)
